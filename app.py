@@ -110,8 +110,9 @@ def fetch_ff_calendar():
         df = df.sort_values("sort_key").drop(columns=["sort_key"]).reset_index(drop=True)
     return df, None
 
-    @st.cache_data(ttl=60)
-    def fetch_ff_actuals():
+
+@st.cache_data(ttl=60)
+def fetch_ff_actuals():
     """Scrape live Actual values from Forex Factory's web calendar table."""
     actuals = {}
     try:
@@ -440,6 +441,7 @@ with tab_pre:
     with col_b:
         if st.button("🔄 Refresh Calendar"):
             fetch_ff_calendar.clear()
+            fetch_ff_actuals.clear()
 
     df_cal, err = fetch_ff_calendar()
     if err:
@@ -468,7 +470,6 @@ with tab_pre:
         qc1, qc2 = st.columns([2, 1])
         with qc1:
             quick_actual = st.text_input(
-                quick_actual = st.text_input(
                 f"Enter Actual value for {selected_ev} (leave blank before release):",
                 value=row.get("Actual", ""),
                 key=f"quick_act_{selected_ev}",
