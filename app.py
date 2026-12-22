@@ -427,7 +427,55 @@ with tab_pre:
         st.dataframe(filtered, width="stretch", hide_index=True)
 
         st.markdown("### Pre-News If / Then Scenario Playbook")
-        
+        selected_ev = st.selectbox("Select an event to map out scenarios:", filtered["Event"].unique())
+        row = filtered[filtered["Event"] == selected_ev].iloc[0]
+        inv = is_inverted_indicator(selected_ev)
+
+        st.markdown("#### Quick Post-Release Check")
+        qc1, qc2 = st.columns([2, 1])
+        with qc1:
+            quick_actual = st.text_input(
+                f"Enter Actual value for {selected_ev} (leave blank before release):",
+                value="",
+                key=f"quick_act_{selected_ev}",
+                placeholder=f"e.g. {row['Forecast'] or '92.2'}",
+            )
+        with qc2:
+            st.caption(f"**Forecast:** {row['Forecast'] or 'N/A'}\n\n**Previous:** {row['Previous'] or 'N/A'}")
+
+        if quick_actual.strip():
+            quick_res = analyze_release(
+                selected_ev,
+                row["Forecast"] or "0",
+                row["Previous"] or "0",
+                quick_actual,
+                "",
+            )
+            if quick_res["status"] == "ERROR":
+                st.warning(quick_res["message"])
+            else:
+                qm1, qm2, qm3, qm4, qm5 = st.columns(5)
+                qm1.metric("DXY Bias", quick_res["dxy_bias"])
+                qm2.metric("US10Y Bias", quick_res["us10y_bias"])
+                qm3.metric("Gold Bias", quick_res["gold_bias"])
+                qm4.metric("NAS100 Bias", quick_res["nas_bias"])
+                qm5.metric("Surprise (%)", f"{quick_res['pct_surprise']:+.1f}%")
+
+        c1, c2 = st.columns(2)
+        with c1:
+            st.success(
+                f"**If Actual > {row['Forecast'] or 'Forecast'} (Hot Beat)**\n\n"
+                + ("• **DXY:** Bearish (↓)\n• **US10Y:** Lower (↓)\n• **Gold & NAS100:** Bullish (↑)\n• *Reason: Inverted indicator (higher = weaker USD labor market).*"
+                   if inv else
+                   "• **DXY:** Bullish (↑)\n• **US10Y:** Higher (↑)\n• **Gold & NAS100:** Bearish (↓)\n• *Reason: Stronger growth/inflation → Fed stays hawkish.*")
+            )
+        with c2:
+            st.error(
+                f"**If Actual < {row['Forecast'] or 'Forecast'} (Cool Miss)**\n\n"
+                + ("• **DXY:** Bullish (↑)\n• **US10Y:** Higher (↑)\n• **Gold & NAS100:** Bearish (↓)\n• *Reason: Inverted indicator (lower = tighter USD labor market).*"
+                   if inv else
+                   "• **DXY:** Bearish (↓)\n• **US10Y:** Lower (↓)\n• **Gold & NAS100:** Bullish (↑)\n• *Reason: Cooling growth/inflation → boosts rate-cut odds.*")
+            )
 
 # --- TAB 2: T + 3 MIN ANALYZER ---
 with tab_post:
