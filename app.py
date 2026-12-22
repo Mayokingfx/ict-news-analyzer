@@ -6,6 +6,8 @@ import yfinance as yf
 from datetime import datetime
 import pytz
 import os
+import cloudscraper
+from bs4 import BeautifulSoup
 
 # ---------------------------------------------------------
 # CONFIG & CONSTANTS
@@ -107,6 +109,33 @@ def fetch_ff_calendar():
     if not df.empty:
         df = df.sort_values("sort_key").drop(columns=["sort_key"]).reset_index(drop=True)
     return df, None
+
+    @st.cache_data(ttl=60)
+    def fetch_ff_actuals():
+    """Scrape live Actual values from Forex Factory's web calendar table."""
+    actuals = {}
+    try:
+        scraper = cloudscraper.create_scraper()
+        r = scraper.get("https://www.forexfactory.com/calendar", timeout=12)
+        if r.status_code != 200:
+            return actuals, f"HTTP {r.status_code} (blocked or rate-limited)"
+        soup = BeautifulSoup(r.text, "html.parser")
+        rows = soup.select("tr.calendar__row")
+        for tr in rows:
+            curr_el = tr.select_one("td.calendar__currency")
+            event_el = tr.select_one("span.calendar__event-title")
+            actual_el = tr.select_one("td.calendar__actual")
+            if not curr_el or not event_el or not actual_el:
+                continue
+            if curr_el.get_text(strip=True) != "USD":
+                continue
+            ev_title = event_el.get_text(strip=True)
+            act_text = actual_el.get_text(strip=True)
+            if ev_title and act_text:
+                actuals[ev_title] = act_text
+        return actuals, None
+    except Exception as e:
+        return actuals, str(e)
 
 
 def fetch_live_snapshot(lookback_bars: int = 3):
@@ -423,8 +452,12 @@ with tab_pre:
             ["High", "Medium"],
             default=["High", "Medium"],
         )
-        filtered = df_cal[df_cal["Impact"].isin(impact_filter)]
+        filtered = df_cal[df_cal["Impact"].isin(impact_filter)].copy()
+        actuals_map, act_err = fetch_ff_actuals()
+        filtered["Actual"] = filtered["Event"].map(actuals_map).fillna("")
         st.dataframe(filtered, width="stretch", hide_index=True)
+        if act_err:
+            st.caption(f"Note: Live Forex Factory Actual fetch unavailable ({act_err}). You can enter Actual manually below.")
 
         st.markdown("### Pre-News If / Then Scenario Playbook")
         selected_ev = st.selectbox("Select an event to map out scenarios:", filtered["Event"].unique())
@@ -435,8 +468,9 @@ with tab_pre:
         qc1, qc2 = st.columns([2, 1])
         with qc1:
             quick_actual = st.text_input(
+                quick_actual = st.text_input(
                 f"Enter Actual value for {selected_ev} (leave blank before release):",
-                value="",
+                value=row.get("Actual", ""),
                 key=f"quick_act_{selected_ev}",
                 placeholder=f"e.g. {row['Forecast'] or '92.2'}",
             )
