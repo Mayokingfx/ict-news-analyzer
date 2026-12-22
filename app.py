@@ -427,25 +427,7 @@ with tab_pre:
         st.dataframe(filtered, width="stretch", hide_index=True)
 
         st.markdown("### Pre-News If / Then Scenario Playbook")
-        selected_ev = st.selectbox("Select an event to map out scenarios:", filtered["Event"].unique())
-        row = filtered[filtered["Event"] == selected_ev].iloc[0]
-        inv = is_inverted_indicator(selected_ev)
-
-        c1, c2 = st.columns(2)
-        with c1:
-            st.success(
-                f"**If Actual > {row['Forecast'] or 'Forecast'} (Hot Beat)**\n\n"
-                + ("• **DXY:** Bearish (↓)\n• **US10Y:** Lower (↓)\n• **Gold & NAS100:** Bullish (↑)\n• *Reason: Inverted indicator (higher = weaker USD labor market).*"
-                   if inv else
-                   "• **DXY:** Bullish (↑)\n• **US10Y:** Higher (↑)\n• **Gold & NAS100:** Bearish (↓)\n• *Reason: Stronger growth/inflation → Fed stays hawkish.*")
-            )
-        with c2:
-            st.error(
-                f"**If Actual < {row['Forecast'] or 'Forecast'} (Cool Miss)**\n\n"
-                + ("• **DXY:** Bullish (↑)\n• **US10Y:** Higher (↑)\n• **Gold & NAS100:** Bearish (↓)\n• *Reason: Inverted indicator (lower = tighter USD labor market).*"
-                   if inv else
-                   "• **DXY:** Bearish (↓)\n• **US10Y:** Lower (↓)\n• **Gold & NAS100:** Bullish (↑)\n• *Reason: Cooling growth/inflation → boosts rate-cut odds.*")
-            )
+        
 
 # --- TAB 2: T + 3 MIN ANALYZER ---
 with tab_post:
